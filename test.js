@@ -14,3 +14,24 @@ assert.ok(Math.abs(life(8,1,500,10/3)[0]-1024)<1e-9);
 assert.equal(convert(1,25.4,1),25.4);
 assert.equal(convert(1000,.001,1),1);
 console.log('13 checks passed');
+const fixed=jaw(100,40,40,100,8);
+assert.deepEqual([fixed.first,fixed.left,fixed.right,fixed.width,fixed.canClose],[22,16,0,56,false]);
+const sliding=jaw(100,40,40,65,8,1);
+assert.deepEqual([sliding.left,sliding.right,sliding.center],[8,0,4]);
+assert.equal(jaw(100,40,40,75,-8,1).both,true);
+assert.equal(jaw(100,0,40,0,30,1).right,0);
+assert.throws(()=>jaw(100,20,40,0,-31));
+let cases=0;
+for(const e of [-30,-8,0,8,30])
+for(const mode of [0,1])
+for(const S of [0,15,22,29,30,40,50])
+for(let u=0;u<=100;u++){
+ const a=jaw(100,S,40,u,e,mode),mirror=jaw(100,S,40,u,-e,mode);
+ assert.ok(a.left>=0 && a.right>=0 && a.travel<=S);
+ assert.ok(Math.abs(a.width-40-a.left-a.right)<1e-8);
+ assert.equal(a.left,mirror.right);
+ assert.equal(a.right,mirror.left);
+ if(u===100)assert.equal(a.both,Boolean(a.canClose));
+ cases++;
+}
+console.log(cases,'offset scenarios passed')

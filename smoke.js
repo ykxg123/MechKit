@@ -34,3 +34,11 @@ for(const i of [0,1,2,3]){
 run('category=3; memory[3]=null; mount()');contains('#metrics','1000000');
 run('change(1); change(3); report()');contains('#metrics','1000000');
 console.log('UI logic passed')
+run('change(0)');
+inputs[3].value='100';inputs[4].value='8';run('draw()');
+contains('#scene','右爪接触');contains('#metrics','16');contains('#math','55%');
+inputs[5].value='1';run('draw()');contains('#scene','双侧已接触');
+nodes['#lang'].onclick();contains('#scene','Both contact');
+inputs[4].value='40';run('draw()');assert.ok(nodes['#print'].disabled);
+nodes['#reset'].onclick();assert.ok(!nodes['#print'].disabled);
+console.log('Offset UI scenarios passed')

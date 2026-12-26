@@ -16,7 +16,7 @@ const units=[
 function fields(){
  const list=Object.keys(units[category][1]);
  return [
- [['最大开口 W|Max opening W',100,'mm',1,500],['单侧最大行程 S|Stroke per jaw S',40,'mm',0,250],['工件宽度 B|Part width B',40,'mm',1,500],['闭合指令 u|Close command u',35,'% range',0,100]],
+ [['最大开口 W|Max opening W',100,'mm',1,500],['单侧最大行程 S|Stroke per jaw S',40,'mm',0,250],['工件宽度 B|Part width B',40,'mm',1,500],['闭合指令 u|Close command u',35,'% range',0,100],['初始偏心 e（右为正）|Offset e (+ right)',0,'mm',-250,250],['工件约束|Workpiece',0,['固定工件|Fixed','自由滑动|Free sliding']]],
  [['模数 m|Module m',2,'mm',.1,50],['主动轮齿数 z₁|Driver teeth z₁',20,'',18,120],['从动轮齿数 z₂|Driven teeth z₂',32,'',18,120]],
  [['轴承类型|Bearing type',0,['球轴承|Ball','滚子轴承|Roller']],['基本额定动载荷 C|Dynamic rating C',20,'kN',.001,100000],['当量动载荷 P|Equivalent load P',4,'kN',.001,100000],['转速 n|Speed n',1500,'rpm',.01,1e6]],
  [['物理量|Quantity',category,units.map(x=>x[0])],['输入值|Value',1,'',-1e12,1e12],['原单位|From',0,list],['目标单位|To',1,list]]
@@ -73,24 +73,42 @@ function frame(svg,state,metrics,math){
  $('#math').innerHTML=math
 }
 const eq=s=>'<code>'+s+'</code>';
-function gripper(W,S,B,u){
- const a=jaw(W,S,B,u),scale=320/W,r=a.width*scale/2,b=B*scale/2;
- const status=!a.reachable?t('行程不足|Too short'):a.contact?t('已接触|Contact'):t('未接触|Clear');
+function gripper(W,S,B,u,e,free){
+ const a=jaw(W,S,B,u,e,free),scale=320/W,r=a.width*scale/2,b=B*scale/2;
+ const c=360+a.center*scale;
+ const status=!a.reachable?t('行程不足|Short stroke'):a.both?t('双侧已接触|Both contact'):
+   a.left===0?t('左爪接触|Left contact'):a.right===0?t('右爪接触|Right contact'):t('未接触|Clear');
  let svg='<path d="M360 36V355" stroke="#668394" stroke-dasharray="6 6"/>'+rect(300,39,120,31,'#688196',6)+rect(313,44,94,16,'#2a4154')+rect(107,65,506,94,'#081724',12)+rect(110,59,500,94,'url(#steel)',10)+rect(124,75,472,48,'#334d62',5)+rect(139,87,442,22,'#142638')+rect(146,93,428,5,'#8299aa')+rect(137,132,446,8,'#607687')+bolt(123,134)+bolt(597,134);
  for(let i=0;i<41;i++)svg+=rect(160+i*10,63,1,i%5?5:9,'#53687c',0);
- svg+=rect(360-b,231,2*b,55,gold,2)+rect(360-b,231,2*b,55,'url(#hatch)');
+ svg+=rect(c-b,231,2*b,55,gold,2)+rect(c-b,231,2*b,55,'url(#hatch)');
  for(const k of [-1,1]){
- svg+='<g transform="translate('+(360+k*r)+' 0) scale('+k+' 1)">'+rect(0,81,70,88,'#213749',5)+rect(2,79,66,85,'#398d91',6)+rect(6,82,58,76,'#54bcb6',4)+bolt(20,101)+bolt(50,101)+'<path d="M8 124H62V199L38 226V289H8Z" fill="url(#steel)" stroke="#435967" stroke-width="2"/>'+bolt(35,145)+bolt(35,180)+rect(0,223,12,66,a.contact?teal:'#486072',2);
+ svg+='<g transform="translate('+(360+k*r)+' 0) scale('+k+' 1)">'+rect(0,81,70,88,'#213749',5)+rect(2,79,66,85,'#398d91',6)+rect(6,82,58,76,'#54bcb6',4)+bolt(20,101)+bolt(50,101)+'<path d="M8 124H62V199L38 226V289H8Z" fill="url(#steel)" stroke="#435967" stroke-width="2"/>'+bolt(35,145)+bolt(35,180)+rect(0,223,12,66,(k<0?a.left:a.right)===0?teal:'#486072',2);
  for(let j=0;j<8;j++)svg+=rect(1,227+j*8,9,2,'#172d3e');
  svg+='<path d="M0 292V333M0 317H67M0 317l9 -4v8Z" fill="'+teal+'" stroke="'+teal+'"/>';
- if(!a.contact&&a.travel<S)svg+='<path d="M100 189H75l9 -8M75 189l9 8" stroke="'+teal+'" fill="none" stroke-width="3"/>';
+ if(!a.both&&(!a.contact||free)&&a.travel<S)svg+='<path d="M100 189H75l9 -8M75 189l9 8" stroke="'+teal+'" fill="none" stroke-width="3"/>';
  svg+='</g>'
  }
  svg+='<path stroke="'+teal+'" d="M'+(360-r)+' 317h'+2*r+'"/>'+rect(275,303,170,28,'#152d3f')+text(360,323,f(a.width)+' mm')+text(360,213,'B = '+f(B)+' mm',gold,15);
- frame(svg,status,[['实际开口|Opening',a.width,'mm'],['单侧位移|Jaw travel',a.travel,'mm'],['单侧间隙|Clearance',a.gap,'mm'],['最小空载开口|Min opening',a.min,'mm']],
- eq('x = min(S × u / 100, (W − B) / 2) = '+f(a.travel)+' mm')+eq('D = W − 2x = '+f(a.width)+' mm')+eq('g = (D − B) / 2 = '+f(a.gap)+' mm')+'<br>'+t('假设刚性工件居中，双爪等量平移，接触后位移受限。接触不代表夹持力足够。|Centered rigid part, symmetric motion limited by contact. Contact alone does not ensure holding force.')+(!a.reachable?' '+t('请增大单侧行程至至少 |Increase each stroke to at least ')+f((W-B)/2)+' mm.':''))
+ for (const [x,side,g] of [[84,'左|L',a.left],[636,'右|R',a.right]]) {
+   svg+=text(x,264,t(side)+' '+f(g)+' mm',g===0?teal:'#dbe7ee',15);
+ }
+ if(e!==0){
+   const start=360+e*scale;
+   svg+='<path d="M'+start+' 220v78" stroke="#ffd599" stroke-dasharray="3 3"/>';
+   svg+=circle(c,258,4,'#74441b','#fff');
+ }
+ const firstCmd=a.first<1e-9?'0%':!a.reachable?t('超出行程|Out of range'):f(Math.min(100,100*a.first/S))+'%';
+ const hint=!free && e!==0 ? t('固定偏心件会挡住同步运动。先将工件居中，或切换到自由滑动模型。|A fixed offset blocks synchronized closure. Center the part or try free sliding.'):
+   !a.canClose?t('双侧接触所需单侧行程至少为 |Minimum stroke per jaw for both contacts is ')+f(a.required)+' mm.':
+   t('当前行程可实现双侧接触。|Both contacts are reachable.');
+ frame(svg,status,[['实际开口|Opening',a.width,'mm'],['单侧位移|Jaw travel',a.travel,'mm'],['左侧间隙|Left gap',a.left,'mm'],['右侧间隙|Right gap',a.right,'mm'],['当前偏心|Offset',a.center,'mm'],['最小空载开口|Min opening',a.min,'mm']],
+ '<strong class="hint">'+hint+'</strong>'+
+ t('首次接触指令|First contact command')+' '+firstCmd+' · '+t('首次接触行程|Travel to contact')+' '+eq('x₁ = (W − B)/2 − |e| = '+f(a.first)+' mm')+
+ '<br>'+eq('x = min(S × u / 100, '+(free?'(W − B)/2':'x₁')+') = '+f(a.travel)+' mm')+
+ eq('D = W − 2x = '+f(a.width)+' mm')+
+ eq('h = (D − B)/2')+eq(free?'c = sign(e) × min(|e|, h)':'c = e')+eq('gL = h + c')+eq('gR = h − c')+
+ '<br>'+t('橙色虚线标初始偏心位置，圆点标当前中心（偏心时显示）。自由滑动假设无摩擦、无惯性。每帧从初始位置计算，回程仅作反向演示。接触不代表夹持力足够。|For offset parts the dashed line marks initial center and the dot shows current center. Free sliding neglects friction and inertia. Each frame starts from initial conditions. Reverse playback is illustrative. Contact does not imply sufficient force.'))
 }
-
 function gears(m,z,w){
  const [d,e,a,i,da,df,p]=gear(m,z,w),s=Math.min(247/(Math.max(z,w)+2),610/(z+w+2));
  let svg='';
@@ -131,6 +149,7 @@ function draw(){
  }
  const args=values().map(Number);
  if(!tab&&!message){
+ if(Math.abs(args[4])>(args[0]-args[2])/2+1e-9)message=t("工件超出开口，偏心绝对值上限为 |Offset exceeds available clearance. Maximum magnitude ")+f(Math.max(0,(args[0]-args[2])/2))+" mm";
  if(2*args[1]>args[0])message=t('单侧行程不能超过最大开口的一半。|Each stroke must be at most half the opening.')
  else if(args[2]>args[0])message=t('工件比最大开口更宽，无法放入。|Workpiece exceeds maximum opening.')
  }

@@ -17,3 +17,10 @@ details{margin-top:18px;padding:16px 22px}summary{cursor:pointer;font-weight:bol
 @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}nav,button,#action,input[type=range]{display:none!important}.layout{display:block}#inputs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}label{margin:0}aside,#metrics,details{padding:10px}#scene{min-height:0;margin-top:10px}#scene svg{height:285px}.title{margin:10px 0}#metrics{grid-template-columns:repeat(4,1fr)}header .wrap{height:45px}b{font-size:16px}details{break-inside:avoid}}
 button:disabled{opacity:.5;cursor:not-allowed}
 @media print{#inputs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}#inputs label{min-width:0}#inputs input,#inputs select{font-size:12px;padding-left:3px}#inputs input[type=number]{padding-right:35px}#inputs label span{right:5px}.layout{display:block!important}#metrics{grid-template-columns:repeat(4,minmax(0,1fr))}article{padding:0 5px}}
+#metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+#metrics:has(article:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+#metrics article:nth-child(4):not(:last-child){border:0}
+.hint{font:600 15px/1.6 Arial,sans-serif;letter-spacing:normal;color:#08796f;margin-bottom:8px}
+aside label{margin:12px 0}
+@media(max-width:730px){#metrics,#metrics:has(article:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{#inputs{grid-template-columns:repeat(3,1fr)!important}#scene svg{height:245px}#math{font-size:12px;line-height:1.5}code{font-size:12px}}
