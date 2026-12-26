@@ -1,0 +1,16 @@
+const {jaw,gear,life,convert}=require('./core');
+const assert=require('node:assert/strict');
+assert.equal(jaw(100,40,40,35).width,72);
+assert.equal(jaw(100,40,40,100).travel,30);
+assert.equal(jaw(100,40,40,75).contact,true);
+assert.equal(jaw(100,30,20,100).gap,10);
+assert.equal(jaw(100,30,20,100).reachable,false);
+assert.equal(jaw(100,0,100,0).contact,true);
+assert.throws(()=>jaw(10,10,5,0));
+assert.throws(()=>jaw(40,10,50,0));
+assert.deepEqual(gear(2,20,32),[40,64,52,1.6,44,35,2*Math.PI]);
+assert.deepEqual(life(20,2,1000,3),[1000,1e6/60]);
+assert.ok(Math.abs(life(8,1,500,10/3)[0]-1024)<1e-9);
+assert.equal(convert(1,25.4,1),25.4);
+assert.equal(convert(1000,.001,1),1);
+console.log('13 checks passed');

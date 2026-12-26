@@ -1,0 +1,145 @@
+const $=q=>document.querySelector(q);
+let en=false,tab=0,timer,category=0;
+const t=s=>s.split('|')[+en]||s.split('|')[0];
+const icons=['M3 4H21V10H3Z M5 10V20H9V16H7 M19 10V20H15V16H17','M12 2V5M12 19V22M2 12H5M19 12H22M5 5L7 7M17 17L19 19M5 19L7 17M17 7L19 5M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12','M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 4V5M12 19V20M4 12H5M19 12H20','M3 7H21L16 2M21 17H3L8 22','M12 2V16M6 10L12 16L18 10M3 16V21H21V16','M3 4V10H9M3 10A9 9 0 1 1 5 18','M3 7H21M3 17H21M8 4V10M16 14V20','M6 3L20 12L6 21Z'];
+function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>'}
+const names=['平行夹爪|Gripper','直齿轮|Gears','轴承寿命|Bearings','单位换算|Units'];
+const titles=['平行夹爪运动仿真|Parallel gripper','直齿圆柱齿轮副|Spur gear pair','轴承基本额定寿命|Basic bearing life','机械单位换算|Unit converter'];
+const desc=['调节夹爪行程，观察两侧同步闭合与工件接触。|Explore synchronized travel and workpiece contact.','标准 20° 压力角 · 外啮合 · 全齿高 · 零变位|20° pressure angle · external · full depth · zero shift','恒定转速与载荷 · 90% 可靠度|Constant speed and load · 90% reliability','选择物理量与单位，实时查看换算过程。|Select a quantity and units for a live conversion.'];
+const units=[
+ ['长度|Length',{mm:1,cm:10,m:1000,in:25.4,ft:304.8}],
+ ['力|Force',{N:1,kN:1000,kgf:9.80665,lbf:4.4482216152605}],
+ ['扭矩|Torque',{'N·m':1,'N·mm':.001,'kgf·cm':.0980665,'lbf·ft':1.3558179483314}],
+ ['压力|Pressure',{MPa:1,Pa:1e-6,kPa:.001,bar:.1,psi:.006894757293168}],
+ ['转速|Speed',{rpm:1,'rad/s':30/Math.PI,Hz:60}]
+];
+function fields(){
+ const list=Object.keys(units[category][1]);
+ return [
+ [['最大开口 W|Max opening W',100,'mm',1,500],['单侧最大行程 S|Stroke per jaw S',40,'mm',0,250],['工件宽度 B|Part width B',40,'mm',1,500],['闭合指令 u|Close command u',35,'% range',0,100]],
+ [['模数 m|Module m',2,'mm',.1,50],['主动轮齿数 z₁|Driver teeth z₁',20,'',18,120],['从动轮齿数 z₂|Driven teeth z₂',32,'',18,120]],
+ [['轴承类型|Bearing type',0,['球轴承|Ball','滚子轴承|Roller']],['基本额定动载荷 C|Dynamic rating C',20,'kN',.001,100000],['当量动载荷 P|Equivalent load P',4,'kN',.001,100000],['转速 n|Speed n',1500,'rpm',.01,1e6]],
+ [['物理量|Quantity',category,units.map(x=>x[0])],['输入值|Value',1,'',-1e12,1e12],['原单位|From',0,list],['目标单位|To',1,list]]
+ ][tab]
+}
+const memory=[];
+function values(){return Array.from(document.querySelectorAll('#inputs input,#inputs select'),el=>el.value)}
+function mount(){
+ stop();
+ document.documentElement.lang=en?'en':'zh-CN';
+ $('#lang').textContent=en?'中文':'EN';
+ $('#print').innerHTML=icon(4)+t('导出报告|Print / PDF');
+ $('#reset').innerHTML=icon(5)+t('重置|Reset');
+ $('nav').innerHTML=names.map((n,i)=>'<button class="'+(tab===i?'on':'')+'" onclick="change('+i+')">'+icon(i)+t(n)+'</button>').join('');
+ $('h1').textContent=t(titles[tab]);$('#desc').textContent=t(desc[tab]);
+ $('h2').innerHTML=icon(6)+t('输入参数|Parameters');
+ $('summary').textContent=t('计算过程与假设|Calculation & assumptions');
+ $('footer').textContent=t('教学与初步估算用。示意图不可用于加工，实际设计须按工况与厂家数据校核。|Educational estimates only. Diagrams are schematic. Verify against real conditions and manufacturer data.');
+ $('#inputs').innerHTML=fields().map(([name,v,u,min,max],i)=>{
+ const x=memory[tab]?.[i]??v,range=u==='% range';
+ return '<label>'+t(name)+(range?'<output></output>':'')+'<div>'+(Array.isArray(u)?
+ '<select>'+u.map((a,k)=>'<option value="'+k+'" '+(+x===k?'selected':'')+'>'+t(a)+'</option>').join('')+'</select>':
+ '<input required type="'+(range?'range':'number')+'" min="'+min+'" max="'+max+'" step="'+(range||tab===1&&i?1:'any')+'" value="'+x+'">'+(range?'':'<span>'+u+'</span>'))+'</div></label>'
+ }).join('');
+ $('#action').innerHTML=tab?'':'<button id="play" onclick="play()"></button>';
+ draw()
+}
+function change(i){memory[tab]=values();tab=i;mount()}
+function stop(){clearInterval(timer);timer=null;if($('#play'))$('#play').innerHTML=icon(7)+t('播放仿真|Play motion')}
+function play(){
+ if(timer)return stop();
+ let slider=$('input[type=range]'),direction=+slider.value>=100?-1:1;
+ timer=setInterval(()=>{slider.value=+slider.value+direction;if(+slider.value%100===0)direction*=-1;draw()},32);
+ $('#play').textContent=t('Ⅱ　暂停仿真|Ⅱ　Pause')
+}
+$('#inputs').oninput=e=>{
+ stop();
+ if(tab===3&&e.target===$('select')){category=+e.target.value;memory[3]=[category,values()[1],0,1];mount()}else draw()
+};
+$('#reset').onclick=()=>{memory[tab]=null;if(tab===3)category=0;mount()};
+$('#lang').onclick=()=>{en=!en;change(tab)};
+function report(){stop();$('details').open=true;draw()}
+$('#print').onclick=()=>{report();window.print()};
+window.onbeforeprint=report;
+const f=v=>Math.abs(v)>=1e7||v!==0&&Math.abs(v)<.001?v.toExponential(4):String(+v.toFixed(6));
+const teal='#7bf1d9',gold='#ffb664';
+const text=(x,y,s,color=teal,size=17)=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" font-family="monospace" font-size="'+size+'" fill="'+color+'">'+s+'</text>';
+const rect=(x,y,w,h,c,r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>';
+const circle=(x,y,r,c,stroke='none',w=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
+const bolt=(x,y)=>circle(x,y,8,'#233749','#e3edf4')+circle(x,y,5,'#435d70')+rect(x-3,y-2,6,4,'#101e27');
+function frame(svg,state,metrics,math){
+ $('#scene').innerHTML='<div class="tag">MK / 0'+(tab+1)+'　'+t(names[tab])+'</div><div class="state">● '+state+'</div><svg viewBox="0 0 720 370" role="img" aria-label="'+t(titles[tab])+'"><defs><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#eff7ff"/><stop offset=".09" stop-color="#bccdd9"/><stop offset=".93" stop-color="#819aae"/><stop offset="1" stop-color="#526e82"/></linearGradient><pattern id="hatch" patternUnits="userSpaceOnUse" width="9" height="9"><path d="M0 9L9 0" stroke="#9e5511" opacity=".4"/></pattern></defs>'+svg+'</svg>';
+ $('#metrics').innerHTML=metrics.map(([label,v,u])=>'<article>'+t(label)+'<b>'+f(v)+' <em>'+u+'</em></b></article>').join('');
+ $('#math').innerHTML=math
+}
+const eq=s=>'<code>'+s+'</code>';
+function gripper(W,S,B,u){
+ const a=jaw(W,S,B,u),scale=320/W,r=a.width*scale/2,b=B*scale/2;
+ const status=!a.reachable?t('行程不足|Too short'):a.contact?t('已接触|Contact'):t('未接触|Clear');
+ let svg='<path d="M360 36V355" stroke="#668394" stroke-dasharray="6 6"/>'+rect(300,39,120,31,'#688196',6)+rect(313,44,94,16,'#2a4154')+rect(107,65,506,94,'#081724',12)+rect(110,59,500,94,'url(#steel)',10)+rect(124,75,472,48,'#334d62',5)+rect(139,87,442,22,'#142638')+rect(146,93,428,5,'#8299aa')+rect(137,132,446,8,'#607687')+bolt(123,134)+bolt(597,134);
+ for(let i=0;i<41;i++)svg+=rect(160+i*10,63,1,i%5?5:9,'#53687c',0);
+ svg+=rect(360-b,231,2*b,55,gold,2)+rect(360-b,231,2*b,55,'url(#hatch)');
+ for(const k of [-1,1]){
+ svg+='<g transform="translate('+(360+k*r)+' 0) scale('+k+' 1)">'+rect(0,81,70,88,'#213749',5)+rect(2,79,66,85,'#398d91',6)+rect(6,82,58,76,'#54bcb6',4)+bolt(20,101)+bolt(50,101)+'<path d="M8 124H62V199L38 226V289H8Z" fill="url(#steel)" stroke="#435967" stroke-width="2"/>'+bolt(35,145)+bolt(35,180)+rect(0,223,12,66,a.contact?teal:'#486072',2);
+ for(let j=0;j<8;j++)svg+=rect(1,227+j*8,9,2,'#172d3e');
+ svg+='<path d="M0 292V333M0 317H67M0 317l9 -4v8Z" fill="'+teal+'" stroke="'+teal+'"/>';
+ if(!a.contact&&a.travel<S)svg+='<path d="M100 189H75l9 -8M75 189l9 8" stroke="'+teal+'" fill="none" stroke-width="3"/>';
+ svg+='</g>'
+ }
+ svg+='<path stroke="'+teal+'" d="M'+(360-r)+' 317h'+2*r+'"/>'+rect(275,303,170,28,'#152d3f')+text(360,323,f(a.width)+' mm')+text(360,213,'B = '+f(B)+' mm',gold,15);
+ frame(svg,status,[['实际开口|Opening',a.width,'mm'],['单侧位移|Jaw travel',a.travel,'mm'],['单侧间隙|Clearance',a.gap,'mm'],['最小空载开口|Min opening',a.min,'mm']],
+ eq('x = min(S × u / 100, (W − B) / 2) = '+f(a.travel)+' mm')+eq('D = W − 2x = '+f(a.width)+' mm')+eq('g = (D − B) / 2 = '+f(a.gap)+' mm')+'<br>'+t('假设刚性工件居中，双爪等量平移，接触后位移受限。接触不代表夹持力足够。|Centered rigid part, symmetric motion limited by contact. Contact alone does not ensure holding force.')+(!a.reachable?' '+t('请增大单侧行程至至少 |Increase each stroke to at least ')+f((W-B)/2)+' mm.':''))
+}
+
+function gears(m,z,w){
+ const [d,e,a,i,da,df,p]=gear(m,z,w),s=Math.min(247/(Math.max(z,w)+2),610/(z+w+2));
+ let svg='';
+ for(const [count,x,shift,color] of [[z,360-w*s/2,0,teal],[w,360+z*s/2,Math.PI-Math.PI/w,'#c9dbe8']]){
+ const r=count*s/2;
+ let points=[];
+ for(let j=0;j<count;j++)for(const [offset,h] of [[-.5,-1.25],[-.35,-1.25],[-.15,1],[.15,1],[.35,-1.25]]){
+ const ang=(j+offset)*2*Math.PI/count+shift;
+ points.push((x+(r+s*h)*Math.cos(ang))+','+(174+(r+s*h)*Math.sin(ang)))
+ }
+ svg+='<polygon points="'+points.join(' ')+'" fill="'+color+'"/>'+circle(x,174,r*.67,'#203e52')+circle(x,174,r*.36,color)+circle(x,174,r*.23,'#142738')+'<g stroke-dasharray="4 3">'+circle(x,174,r,'none','#0a6774')+'</g>'+text(x,336,'z = '+count,color)
+ }
+ frame(svg,t('齿形示意|Schematic'),[['分度圆 d₁|Pitch Ø₁',d,'mm'],['分度圆 d₂|Pitch Ø₂',e,'mm'],['中心距 a|Center distance',a,'mm'],['速比 i|Speed ratio',i,'']],
+ eq('d = mz')+eq('a = (d₁ + d₂) / 2 = '+f(a)+' mm')+eq('i = z₂ / z₁ = '+f(i))+eq('p = πm = '+f(p)+' mm')+'<br>'+t('主动轮齿顶圆和齿根圆直径|Driver tip and root diameters')+' '+eq('dₐ₁ = m(z₁ + 2) = '+f(da)+' mm')+eq('df₁ = m(z₁ − 2.5) = '+f(df)+' mm')+'<br>'+t('图中齿形为简化轮廓，不是渐开线加工图。|Simplified teeth, unsuitable for manufacturing.'))
+}
+function bearing(type,C,P,n){
+ const p=type?10/3:3,[L,h]=life(C,P,n,p);
+ let svg=circle(360,182,116,'#132536','#adc3d1',24)+circle(360,182,55,'none','#adc3d1',22);
+ for(let i=0;i<12;i++){
+ svg+='<g transform="translate(360 182) rotate('+i*30+')">'+(type?rect(-15,-103,30,36,'url(#steel)'):circle(0,-85,18,'url(#steel)'))+'</g>'
+ }
+ svg+=text(360,189,'L₁₀',teal,23)+text(360,348,'P / C = '+f(P/C*100)+' %',gold);
+ frame(svg,t(P>=C?'载荷偏高|High load':fields()[0][2][type]),[['额定寿命 L₁₀|Basic life',L,t('百万转|Mrev')],['额定寿命 L₁₀h|Life in hours',h,'h'],['寿命指数 p|Exponent',p,'']],
+ eq('L₁₀ = ('+C+' / '+P+')^'+(type?'(10/3)':'3')+' = '+f(L))+eq('L₁₀h = L₁₀ × 10⁶ / (60 × '+n+') = '+f(h)+' h')+'<br>'+t('P 为已知当量动载荷。未考虑润滑、污染与冲击。请核对厂家适用负载范围，勿将寿命估算当作更换周期。|Use known equivalent dynamic load. Lubrication, contamination and shock excluded. Verify load limits. Not a replacement interval.'))
+}
+function conversion(k,v,i,j){
+ const table=units[k][1],keys=Object.keys(table),a=keys[i],b=keys[j],factor=table[a]/table[b],ans=convert(v,table[a],table[b]);
+ frame(text(360,116,f(v)+' '+a,'#d6e8ef',32)+text(360,180,'↓',gold,40)+text(360,255,f(ans)+' '+b,teal,42),t(units[k][0]),[['换算结果|Result',ans,b],['换算系数|Multiplier',factor,'']],eq(f(v)+' × '+f(factor)+' ≈ '+f(ans)+' '+b)+'<br>'+t('基准单位|Base unit')+' '+keys[0]+' · '+t('换算使用未舍入系数。|Computed with unrounded factors.'))
+}
+function draw(){
+ const inputs=Array.from(document.querySelectorAll('#inputs input,#inputs select'));
+ if(!tab){$('output').textContent=inputs[3].value+'%';if(!timer)stop()}
+ let message='';
+ const bad=inputs.findIndex(x=>!x.validity.valid);
+ if(bad>=0){
+ const [label,,,lo,hi]=fields()[bad];
+ message=t(label)+' · '+t('请输入|Enter')+' '+lo+' – '+hi+(tab===1&&bad?t(' 的整数| (integer)'):'')
+ }
+ const args=values().map(Number);
+ if(!tab&&!message){
+ if(2*args[1]>args[0])message=t('单侧行程不能超过最大开口的一半。|Each stroke must be at most half the opening.')
+ else if(args[2]>args[0])message=t('工件比最大开口更宽，无法放入。|Workpiece exceeds maximum opening.')
+ }
+ $('#print').disabled=!!message;
+ if($('#play'))$('#play').disabled=!!message;
+ if(message){
+ stop();$('#scene').innerHTML='<div class="warn" role="alert">'+message+'</div>';$('#metrics').textContent='—';$('#math').textContent=message;return
+ }
+ ;[gripper,gears,bearing,conversion][tab](...args)
+}
+mount()
+
