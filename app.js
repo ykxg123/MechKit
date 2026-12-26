@@ -1,4 +1,5 @@
 const $=q=>document.querySelector(q);
+let gearAngle=0;
 let en=false,tab=0,timer,category=0;
 const t=s=>s.split('|')[+en]||s.split('|')[0];
 const icons=['M3 4H21V10H3Z M5 10V20H9V16H7 M19 10V20H15V16H17','M12 2V5M12 19V22M2 12H5M19 12H22M5 5L7 7M17 17L19 19M5 19L7 17M17 7L19 5M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12','M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 4V5M12 19V20M4 12H5M19 12H20','M3 7H21L16 2M21 17H3L8 22','M12 2V16M6 10L12 16L18 10M3 16V21H21V16','M3 4V10H9M3 10A9 9 0 1 1 5 18','M3 7H21M3 17H21M8 4V10M16 14V20','M6 3L20 12L6 21Z'];
@@ -6,6 +7,10 @@ function icon(i){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 const names=['平行夹爪|Gripper','直齿轮|Gears','轴承寿命|Bearings','单位换算|Units'];
 const titles=['平行夹爪运动仿真|Parallel gripper','直齿圆柱齿轮副|Spur gear pair','轴承基本额定寿命|Basic bearing life','机械单位换算|Unit converter'];
 const desc=['调节夹爪行程，观察两侧同步闭合与工件接触。|Explore synchronized travel and workpiece contact.','标准 20° 压力角 · 外啮合 · 全齿高 · 零变位|20° pressure angle · external · full depth · zero shift','恒定转速与载荷 · 90% 可靠度|Constant speed and load · 90% reliability','选择物理量与单位，实时查看换算过程。|Select a quantity and units for a live conversion.'];
+names.push('六角螺栓|Bolts','孔轴配合|Fits');
+titles.push('六角头全螺纹螺栓|Hex head fasteners','孔轴公差与配合|Limits and fits');
+desc.push('ISO 4017 · 公制粗牙 · 13 种规格|ISO 4017 · Metric coarse · 13 sizes','ISO 286 · H7 基孔制 · 3 < D ≤ 50 mm|ISO 286 · H7 hole basis · 3 < D ≤ 50 mm');
+icons.push('M3 7L9 4L15 7V14L9 17L3 14Z M15 8H22V13H15M18 8V13','M3 4V20M21 4V20M3 12H21M7 9L4 12L7 15M17 9L20 12L17 15');
 const units=[
  ['长度|Length',{mm:1,cm:10,m:1000,in:25.4,ft:304.8}],
  ['力|Force',{N:1,kN:1000,kgf:9.80665,lbf:4.4482216152605}],
@@ -17,20 +22,25 @@ function fields(){
  const list=Object.keys(units[category][1]);
  return [
  [['最大开口 W|Max opening W',100,'mm',1,500],['单侧最大行程 S|Stroke per jaw S',40,'mm',0,250],['工件宽度 B|Part width B',40,'mm',1,500],['闭合指令 u|Close command u',35,'% range',0,100],['初始偏心 e（右为正）|Offset e (+ right)',0,'mm',-250,250],['工件约束|Workpiece',0,['固定工件|Fixed','自由滑动|Free sliding']]],
- [['模数 m|Module m',2,'mm',.1,50],['主动轮齿数 z₁|Driver teeth z₁',20,'',18,120],['从动轮齿数 z₂|Driven teeth z₂',32,'',18,120]],
+ [['模数 m|Module m',2,'mm',.1,50],['主动轮齿数 z₁|Driver teeth z₁',20,'',18,120],['从动轮齿数 z₂|Driven teeth z₂',32,'',18,120],['主动轮转速 n₁|Driver speed',120,'rpm',1,10000]],
  [['轴承类型|Bearing type',0,['球轴承|Ball','滚子轴承|Roller']],['基本额定动载荷 C|Dynamic rating C',20,'kN',.001,100000],['当量动载荷 P|Equivalent load P',4,'kN',.001,100000],['转速 n|Speed n',1500,'rpm',.01,1e6]],
- [['物理量|Quantity',category,units.map(x=>x[0])],['输入值|Value',1,'',-1e12,1e12],['原单位|From',0,list],['目标单位|To',1,list]]
+ [['物理量|Quantity',category,units.map(x=>x[0])],['输入值|Value',1,'',-1e12,1e12],['原单位|From',0,list],['目标单位|To',1,list]],
+ [['公称规格|Thread size',5,bolts.map(b=>'M'+b[0])]],
+ [['公称直径 D|Basic diameter',20,'mm',3,50],['孔 / 轴|Hole / shaft',1,grades.map(g=>'H7 / '+g)]]
  ][tab]
 }
 const memory=[];
 function values(){return Array.from(document.querySelectorAll('#inputs input,#inputs select'),el=>el.value)}
 function mount(){
+ $('#save').textContent=t('＋ 保存本次计算|＋ Save calculation');
+ $('#notice').textContent='';
+ renderLog();
  stop();
  document.documentElement.lang=en?'en':'zh-CN';
  $('#lang').textContent=en?'中文':'EN';
  $('#print').innerHTML=icon(4)+t('导出报告|Print / PDF');
  $('#reset').innerHTML=icon(5)+t('重置|Reset');
- $('nav').innerHTML=names.map((n,i)=>'<button class="'+(tab===i?'on':'')+'" onclick="change('+i+')">'+icon(i)+t(n)+'</button>').join('');
+ $('nav').innerHTML=names.map((n,i)=>'<button class="'+(tab===i?'on':'')+'" onclick="change('+i+')">'+icon([0,1,2,3,8,9][i])+t(n)+'</button>').join('');
  $('h1').textContent=t(titles[tab]);$('#desc').textContent=t(desc[tab]);
  $('h2').innerHTML=icon(6)+t('输入参数|Parameters');
  $('summary').textContent=t('计算过程与假设|Calculation & assumptions');
@@ -41,13 +51,25 @@ function mount(){
  '<select>'+u.map((a,k)=>'<option value="'+k+'" '+(+x===k?'selected':'')+'>'+t(a)+'</option>').join('')+'</select>':
  '<input required type="'+(range?'range':'number')+'" min="'+min+'" max="'+max+'" step="'+(range||tab===1&&i?1:'any')+'" value="'+x+'">'+(range?'':'<span>'+u+'</span>'))+'</div></label>'
  }).join('');
- $('#action').innerHTML=tab?'':'<button id="play" onclick="play()"></button>';
+ $('#action').innerHTML=tab>1?'':'<button id="play" onclick="play()"></button>';
  draw()
 }
 function change(i){memory[tab]=values();tab=i;mount()}
 function stop(){clearInterval(timer);timer=null;if($('#play'))$('#play').innerHTML=icon(7)+t('播放仿真|Play motion')}
 function play(){
  if(timer)return stop();
+ if(tab===1){
+   const [m,z,w,n]=values().map(Number);
+   const base=gearAngle,start=performance.now(), factor=Math.min(1,200/(z*n));
+   const rotors=['#driver','#driven'].map($);
+   timer=setInterval(()=>{
+     const angle=base+(performance.now()-start)*.006*n*factor;
+     gearAngle=angle;
+     rotors.forEach((el,j)=>el.setAttribute('transform','rotate('+(j?-angle*z/w:angle)+' '+el.getAttribute('data-x')+' 174)'));
+   },25);
+   $('#play').textContent=t('Ⅱ 暂停 · 慢速示意|Ⅱ Pause · scaled');
+   return;
+ }
  let slider=$('input[type=range]'),direction=+slider.value>=100?-1:1;
  timer=setInterval(()=>{slider.value=+slider.value+direction;if(+slider.value%100===0)direction*=-1;draw()},32);
  $('#play').textContent=t('Ⅱ　暂停仿真|Ⅱ　Pause')
@@ -58,7 +80,7 @@ $('#inputs').oninput=e=>{
 };
 $('#reset').onclick=()=>{memory[tab]=null;if(tab===3)category=0;mount()};
 $('#lang').onclick=()=>{en=!en;change(tab)};
-function report(){stop();$('details').open=true;draw()}
+function report(){stop();$('details').open=true}
 $('#print').onclick=()=>{report();window.print()};
 window.onbeforeprint=report;
 const f=v=>Math.abs(v)>=1e7||v!==0&&Math.abs(v)<.001?v.toExponential(4):String(+v.toFixed(6));
@@ -68,6 +90,7 @@ const rect=(x,y,w,h,c,r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h
 const circle=(x,y,r,c,stroke='none',w=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
 const bolt=(x,y)=>circle(x,y,8,'#233749','#e3edf4')+circle(x,y,5,'#435d70')+rect(x-3,y-2,6,4,'#101e27');
 function frame(svg,state,metrics,math){
+ current=metrics;
  $('#scene').innerHTML='<div class="tag">MK / 0'+(tab+1)+'　'+t(names[tab])+'</div><div class="state">● '+state+'</div><svg viewBox="0 0 720 370" role="img" aria-label="'+t(titles[tab])+'"><defs><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#eff7ff"/><stop offset=".09" stop-color="#bccdd9"/><stop offset=".93" stop-color="#819aae"/><stop offset="1" stop-color="#526e82"/></linearGradient><pattern id="hatch" patternUnits="userSpaceOnUse" width="9" height="9"><path d="M0 9L9 0" stroke="#9e5511" opacity=".4"/></pattern></defs>'+svg+'</svg>';
  $('#metrics').innerHTML=metrics.map(([label,v,u])=>'<article>'+t(label)+'<b>'+f(v)+' <em>'+u+'</em></b></article>').join('');
  $('#math').innerHTML=math
@@ -109,20 +132,21 @@ function gripper(W,S,B,u,e,free){
  eq('h = (D − B)/2')+eq(free?'c = sign(e) × min(|e|, h)':'c = e')+eq('gL = h + c')+eq('gR = h − c')+
  '<br>'+t('橙色虚线标初始偏心位置，圆点标当前中心（偏心时显示）。自由滑动假设无摩擦、无惯性。每帧从初始位置计算，回程仅作反向演示。接触不代表夹持力足够。|For offset parts the dashed line marks initial center and the dot shows current center. Free sliding neglects friction and inertia. Each frame starts from initial conditions. Reverse playback is illustrative. Contact does not imply sufficient force.'))
 }
-function gears(m,z,w){
+function gears(m,z,w,n){
+ gearAngle=0;
  const [d,e,a,i,da,df,p]=gear(m,z,w),s=Math.min(247/(Math.max(z,w)+2),610/(z+w+2));
  let svg='';
- for(const [count,x,shift,color] of [[z,360-w*s/2,0,teal],[w,360+z*s/2,Math.PI-Math.PI/w,'#c9dbe8']]){
+ for(const [count,x,shift,color,id] of [[z,360-w*s/2,0,teal,'driver'],[w,360+z*s/2,Math.PI-Math.PI/w,'#c9dbe8','driven']]){
  const r=count*s/2;
  let points=[];
  for(let j=0;j<count;j++)for(const [offset,h] of [[-.5,-1.25],[-.35,-1.25],[-.15,1],[.15,1],[.35,-1.25]]){
  const ang=(j+offset)*2*Math.PI/count+shift;
  points.push((x+(r+s*h)*Math.cos(ang))+','+(174+(r+s*h)*Math.sin(ang)))
  }
- svg+='<polygon points="'+points.join(' ')+'" fill="'+color+'"/>'+circle(x,174,r*.67,'#203e52')+circle(x,174,r*.36,color)+circle(x,174,r*.23,'#142738')+'<g stroke-dasharray="4 3">'+circle(x,174,r,'none','#0a6774')+'</g>'+text(x,336,'z = '+count,color)
+ svg+='<g id="'+id+'" data-x="'+x+'"><polygon points="'+points.join(' ')+'" fill="'+color+'"/>'+circle(x,174,r*.67,'#203e52')+circle(x,174,r*.36,color)+circle(x,174,r*.23,'#142738')+'<g stroke-dasharray="4 3">'+circle(x,174,r,'none','#0a6774')+'</g>'+circle(x,174-r*.51,Math.max(2,r*.075),gold)+'</g>'+text(id==='driver'?170:550,336,'z = '+count+'   '+f(id==='driver'?n:speeds(z,w,n))+' rpm',color,15)
  }
- frame(svg,t('齿形示意|Schematic'),[['分度圆 d₁|Pitch Ø₁',d,'mm'],['分度圆 d₂|Pitch Ø₂',e,'mm'],['中心距 a|Center distance',a,'mm'],['速比 i|Speed ratio',i,'']],
- eq('d = mz')+eq('a = (d₁ + d₂) / 2 = '+f(a)+' mm')+eq('i = z₂ / z₁ = '+f(i))+eq('p = πm = '+f(p)+' mm')+'<br>'+t('主动轮齿顶圆和齿根圆直径|Driver tip and root diameters')+' '+eq('dₐ₁ = m(z₁ + 2) = '+f(da)+' mm')+eq('df₁ = m(z₁ − 2.5) = '+f(df)+' mm')+'<br>'+t('图中齿形为简化轮廓，不是渐开线加工图。|Simplified teeth, unsuitable for manufacturing.'))
+ frame(svg,t('齿形示意|Schematic'),[['分度圆 d₁|Pitch Ø₁',d,'mm'],['分度圆 d₂|Pitch Ø₂',e,'mm'],['中心距 a|Center distance',a,'mm'],['速比 i|Speed ratio',i,''],['主动轮|Driver',n,'rpm'],['从动轮|Driven',speeds(z,w,n),'rpm']],
+ eq('n₂ = −n₁ × z₁ / z₂')+t('负号表示反转，动画按比例降速。|Negative indicates reverse rotation. Playback is scaled.')+'<br>'+eq('d = mz')+eq('a = (d₁ + d₂) / 2 = '+f(a)+' mm')+eq('i = z₂ / z₁ = '+f(i))+eq('p = πm = '+f(p)+' mm')+'<br>'+t('主动轮齿顶圆和齿根圆直径|Driver tip and root diameters')+' '+eq('dₐ₁ = m(z₁ + 2) = '+f(da)+' mm')+eq('df₁ = m(z₁ − 2.5) = '+f(df)+' mm')+'<br>'+t('图中齿形为简化轮廓，不是渐开线加工图。|Simplified teeth, unsuitable for manufacturing.'))
 }
 function bearing(type,C,P,n){
  const p=type?10/3:3,[L,h]=life(C,P,n,p);
@@ -153,12 +177,71 @@ function draw(){
  if(2*args[1]>args[0])message=t('单侧行程不能超过最大开口的一半。|Each stroke must be at most half the opening.')
  else if(args[2]>args[0])message=t('工件比最大开口更宽，无法放入。|Workpiece exceeds maximum opening.')
  }
- $('#print').disabled=!!message;
+ if(tab===5&&args[0]<=3)message=t('直径必须大于 3 mm|Diameter must exceed 3 mm');
+ $('#save').disabled=$('#print').disabled=!!message;
  if($('#play'))$('#play').disabled=!!message;
  if(message){
  stop();$('#scene').innerHTML='<div class="warn" role="alert">'+message+'</div>';$('#metrics').textContent='—';$('#math').textContent=message;return
  }
- ;[gripper,gears,bearing,conversion][tab](...args)
+ ;[gripper,gears,bearing,conversion,boltView,fitView][tab](...args)
 }
-mount()
 
+function boltView(idx){
+ const [d,P,s,k]=bolts[idx],step=116*P/d;
+ let svg='<polygon points="92,178 138,98 230,98 276,178 230,258 138,258" fill="url(#steel)" stroke="#eefbff" stroke-width="2"/>'+
+ circle(184,178,74,'none','#607c91',2)+text(184,185,'M'+d,'#193345',24)+
+ rect(335,98,160,Math.round(116*k/d),'url(#steel)',6);
+ const y=98+Math.round(116*k/d);
+ svg+=rect(357,y,116,302-y,'url(#steel)',5);
+ for(let h=y+4;h<299-step/2;h+=step)svg+='<path stroke="#496379" stroke-width="2" d="M357 '+h+'l116 '+step/2+'"/>';
+ svg+='<path stroke="'+teal+'" fill="none" d="M138 98H55V258H138M495 98H524V'+y+'H495M357 309V320H473V309"/>'+
+ text(184,294,'s = '+s+' mm')+text(600,104,'k = '+k+' mm')+text(600,225,'P = '+P+' mm',gold)+text(415,345,'Ø '+d+' mm');
+ frame(svg,'ISO 4017',[['公称直径 d|Diameter',d,'mm'],['螺距 P|Pitch',P,'mm'],['对边宽 s|Across flats',s,'mm'],['公称头高 k|Head height',k,'mm']],
+ eq('M'+d+' × '+P)+t('此处标注直径与螺距，未指定长度。对边宽按公称最大值列出。图示不代表实际长度。|Diameter and pitch only. Across flats is nominal maximum. Length is illustrative.')+'<br><a href="https://lz-engineering.com/engineering-center/iso-4017/" target="_blank" rel="noopener">ISO 4017 · LZ Engineering ↗</a>')
+}
+function fitView(D,j){
+ const grade=grades[j],{H,lo,hi,min,max,kind}=fit(D,grade);
+ const top=Math.max(H,hi),bottom=Math.min(0,lo),y=v=>95+175*(top-v)/(top-bottom);
+ const sign=n=>n>0?'+'+n:String(n);
+ let svg=rect(82,y(0),565,1,'#aec0d0',0)+text(53,y(0)+5,'0','#c2d5dd');
+ for(const [a,b,x,label,color] of [[0,H,240,'H7',teal],[lo,hi,480,grade,gold]]){
+   svg+=rect(x-85,y(b),170,y(a)-y(b),color,4)+text(x,y(b)-12,sign(b)+' µm',color)+text(x,y(a)+25,sign(a)+' µm',color)+text(x,340,label,color,21);
+ }
+ const status=t(['间隙配合|Clearance','过渡配合|Transition','过盈配合|Interference'][kind]);
+ frame(svg,status,[['孔下限|Hole min',D,'mm'],['孔上限|Hole max',D+H/1000,'mm'],['最小差值|Min gap',min,'µm'],['轴下限|Shaft min',D+lo/1000,'mm'],['轴上限|Shaft max',D+hi/1000,'mm'],['最大差值|Max gap',max,'µm']],
+ '<strong class="hint">Ø'+f(D)+' H7/'+grade+' · '+status+'</strong>'+eq('Δmin = 0 − ('+hi+') = '+min+' µm')+eq('Δmax = '+H+' − ('+lo+') = '+max+' µm')+'<br>'+t('差值为孔径减轴径，负值表示过盈。公差带图以公称直径为零线。|Hole minus shaft. Negative values indicate interference. Zero is the basic diameter.')+' <a href="https://www.elesa-ganter.nl/static/uploads-cms2/DIN_ISO_286_ISO_Fundamental_Tolerances_EN.pdf" target="_blank" rel="noopener">ISO 286 · Elesa+Ganter ↗</a>')
+}
+const key='mechkit.history.v3';
+let current=[],records=[];
+try{
+ const data=JSON.parse(localStorage.getItem(key)||'[]');
+ records=data.filter(r=>Number.isInteger(r.tab)&&r.tab>=0&&r.tab<6&&Array.isArray(r.v)&&r.v.every(Number.isFinite)&&Number.isFinite(r.date)&&typeof r.summary==='string'&&Number.isInteger(r.cat)&&r.cat>=0&&r.cat<units.length).slice(0,30)
+}catch{}
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function renderLog(){
+ $('#past').textContent=t('历史|History')+' ('+records.length+')';
+ $('#log').innerHTML='<p>'+t('仅在本机保留最近 30 条。点击记录恢复参数。|Last 30 on this device. Select to restore inputs.')+'</p>'+records.map((r,i)=>
+ '<div class="flex"><button class="entry" onclick="restore('+i+')">'+t(names[r.tab])+' · '+new Date(r.date).toLocaleString(en?'en-GB':'zh-CN')+'<br>'+escapeText(r.summary)+'</button><button onclick="removeRecord('+i+')">'+t('删除|Delete')+'</button></div>').join('')
+}
+function persist(){
+ try{localStorage.setItem(key,JSON.stringify(records));$('#notice').textContent=t('已更新本机历史|Local history updated')}
+ catch{$('#notice').textContent=t('本机存储不可用，仅当前页面保留|Page only. Storage unavailable')}
+ renderLog()
+}
+$('#save').onclick=()=>{
+ stop();
+ if($('#save').disabled)return;
+ const v=values().map(Number);
+ const summary=(tab===5?'Ø'+v[0]+' H7/'+grades[v[1]]+' · ':tab===4?'M'+bolts[v[0]][0]+' · ':'')+current.map(([name,n,u])=>t(name)+' '+f(n)+' '+u).join(' · ');
+ records.unshift({tab,cat:category,v,date:Date.now(),summary});
+ records.length=Math.min(30,records.length);
+ persist()
+};
+function removeRecord(i){records.splice(i,1);persist()}
+function restore(i){
+ const r=records[i];memory[tab]=values();tab=r.tab;
+ if(tab===3)category=r.cat;
+ memory[tab]=r.v.slice();$('#log').hidden=true;mount()
+}
+$('#past').onclick=()=>{stop();$('#log').hidden=!$('#log').hidden};
+mount()

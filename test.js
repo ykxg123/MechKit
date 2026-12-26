@@ -35,3 +35,22 @@ for(let u=0;u<=100;u++){
  cases++;
 }
 console.log(cases,'offset scenarios passed')
+const {fit,bolts,grades,speeds}=require('./core');
+assert.equal(speeds(20,32,120),-75);
+assert.equal(speeds(32,20,75),-120);
+assert.deepEqual(bolts[5],[10,1.5,16,6.4]);
+assert.equal(bolts.length,13);
+assert.throws(()=>fit(3,'h6'));assert.throws(()=>fit(50.01,'p6'));
+assert.throws(()=>fit(20,'k6'));
+for(const [d,H] of [[6,12],[10,15],[18,18],[30,21],[50,25]]){
+ for(const g of grades){
+  const x=fit(d,g);
+  assert.equal(x.H,H);assert.equal(x.kind,({f7:0,h6:0,n6:1,p6:2})[g]);
+  assert.ok(x.lo<x.hi && x.min<x.max);
+ }
+ if(d!==50)assert.ok(fit(d+.001,'h6').H>H);
+}
+assert.deepEqual(fit(20,'h6'),{H:21,lo:-13,hi:0,min:0,max:34,kind:0});
+assert.deepEqual(fit(20,'n6'),{H:21,lo:15,hi:28,min:-28,max:6,kind:1});
+assert.deepEqual(fit(20,'p6'),{H:21,lo:22,hi:35,min:-35,max:-1,kind:2});
+console.log('Size boundaries, fit types and speed ratio passed');

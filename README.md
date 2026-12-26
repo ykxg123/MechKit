@@ -1,9 +1,10 @@
-# MechKit 0.2.0-beta.1
+# MechKit 0.3.0-beta.1
 
-中文 / English · Offline mechanical design exercises. Open MechKit.html locally in a modern browser. Choose EN to switch language. No dependencies, telemetry, accounts or network requests. To export the current calculation, choose Print / PDF and save as PDF. Values are kept only until reload.
+[版本对比与试算 / Release notes](CHANGELOG.md)
+中文 / English · Offline mechanical design exercises. Open MechKit.html locally in a modern browser. Choose EN to switch language. No dependencies, telemetry, accounts or network requests. To export the current calculation, choose Print / PDF and save as PDF. Saved inputs use browser storage (30 entries, same file and browser). Unsaved values reset on reload.
 
 ## 使用
-直接用浏览器打开 MechKit.html。各模块可单独重置。切换工具会保留当前输入，刷新页面后清空。导出报告会暂停演示并展开计算过程，在系统打印窗口选择另存为 PDF。若背景未显示，请在打印设置启用背景图形。
+直接用浏览器打开 MechKit.html。各模块可单独重置。切换工具会保留当前输入，刷新时重置未保存的参数。点击保存可在同一浏览器和文件下保留最近 30 条记录。禁用存储时仅本次页面可用。导出报告会暂停演示并展开计算过程，在系统打印窗口选择另存为 PDF。若背景未显示，请在打印设置启用背景图形。
 
 ## 可复现实例和限制
 
@@ -50,3 +51,10 @@ For a bug report, include the tool, inputs with units, expected and actual outpu
 保持初始开口 100 mm、单侧行程 40 mm、工件宽度 40 mm，输入偏心 +8 mm，闭合指令调到 100%。右爪在 55% 先接触。固定模式左隙 16 mm，开口 56 mm。切换自由滑动后，75% 时工件居中，开口 40 mm。改成 −8 mm 可反向验证。每帧从初始偏心重新求解，反向播放不模拟松开后的工件运动。
 
 For W=100, S=40, B=40 and offset +8 mm the right jaw touches at 55%. Fixed mode stops there with 16 mm left clearance. A frictionless, freely sliding part reaches the center at 75%. Reverse playback retraces the commanded positions without simulating release dynamics.
+
+## 0.3.0 beta 1
+
+- 齿轮 / Gears — 主动轮 20 齿、120 rpm，从动轮 32 齿时结果为 −75 rpm。动画按相同系数降速，金色标记用于观察转向。Simplified tooth profiles show rotation only.
+- 六角螺栓 / Bolts — ISO 4017 full-thread coarse hex fasteners. Selected nominal dimensions for 13 sizes from M3 through M24. [尺寸依据 / dimensions](https://lz-engineering.com/engineering-center/iso-4017/). 不用于强度、扭矩或选型校核。
+- 孔轴配合 / Fits — 3 < D ≤ 50 mm. H7 with f7, h6, n6 or p6. Boundaries belong to the smaller step. Negative clearance means interference. [公差表 / ISO 286 tables](https://www.elesa-ganter.nl/static/uploads-cms2/DIN_ISO_286_ISO_Fundamental_Tolerances_EN.pdf). Ø20 H7/h6 孔径 20–20.021 mm，轴径 19.987–20 mm，间隙 0–34 µm。
+- 历史 / History — Click Save to store a snapshot and History to restore or delete. Browser policies, private mode or moving the file can limit access to saved data. No cloud sync.

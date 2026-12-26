@@ -42,3 +42,28 @@ nodes['#lang'].onclick();contains('#scene','Both contact');
 inputs[4].value='40';run('draw()');assert.ok(nodes['#print'].disabled);
 nodes['#reset'].onclick();assert.ok(!nodes['#print'].disabled);
 console.log('Offset UI scenarios passed')
+nodes['#lang'].onclick();
+run('change(4)');
+for(let j=0;j<13;j++){
+ inputs[0].value=String(j);run('draw()');contains('#scene','M'+require('./core').bolts[j][0]);
+}
+run('change(5)');contains('#metrics','34');
+inputs[1].value='2';run('draw()');contains('#scene','过渡配合');
+let saved;
+context.localStorage={setItem:(k,v)=>{saved=JSON.parse(v)}};
+nodes['#save'].onclick();assert.equal(saved[0].v[1],2);
+run('change(1); restore(0)');contains('#scene','过渡配合');
+for(let i=0;i<31;i++)nodes['#save'].onclick();
+assert.equal(saved.length,30);run('removeRecord(0)');assert.equal(saved.length,29);
+run('change(1)');contains('#scene','id="driven"');contains('#metrics','-75');
+let time=0,frameTick;
+context.performance={now:()=>time};context.setInterval=fn=>{frameTick=fn;return 10};
+for(const q of ['#driver','#driven'])nodes[q]={getAttribute:()=>360,setAttribute(k,v){this.rotation=parseFloat(v.slice(7))}};
+run('play()');time=100;frameTick();
+assert.ok(nodes['#driver'].rotation>0);
+assert.equal(nodes['#driven'].rotation/nodes['#driver'].rotation,-.625);
+run('stop()');
+console.log('All bolt choices, offset history, fit restore, record limit and gear playback passed');
+const prior=nodes['#driver'].rotation;
+run('play()');time=150;frameTick();run('stop()');
+assert.ok(nodes['#driver'].rotation>prior);
